@@ -37,7 +37,6 @@ const EDIT_STATUS_OPTIONS = [
   { value: "pending",   label: "Pending" },
   { value: "received",  label: "Received" },
   { value: "progress",  label: "In Progress" },
-  { value: "completed", label: "Completed" },
 ];
 
 // Styling override so CustomSelect matches the modal's border-gray-300 / ring-[#1C62A0] inputs
