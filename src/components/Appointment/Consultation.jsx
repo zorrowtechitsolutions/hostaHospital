@@ -1,4 +1,4 @@
-// Consultation.js - COMPLETE FIXED VERSION (v2)
+// Consultation.js - COMPLETE FIXED VERSION (v3)
 
 import React, { useState, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -317,13 +317,14 @@ const Consultation = () => {
   const {
     data: patientData,
     isLoading: isPatientLoading,
-    // ✅ isFetching kept for reference but no longer used as a UI guard
     isFetching: isPatientFetching,
+    error: patientError,
     refetch: refetchPatient,
   } = useGetPatientByIdQuery(patientId ? String(patientId) : "", {
     skip: !patientId,
     refetchOnMountOrArgChange: true,
   });
+
 
   const patient = React.useMemo(() => {
     if (!patientData?.data) return null;
@@ -825,9 +826,9 @@ const Consultation = () => {
       ).unwrap();
 
       // ✅ Refresh patient list after prescription creation.
-      // NOTE: This triggers a background refetch of the patient query. With the
-      // fixed loading guard (FIX #1), the form will NOT unmount during this
-      // refetch — the user stays on the page until navigate() is called below.
+      // NOTE: This triggers a background refetch of the patient query. The
+      // form is no longer gated on patient-loading state, so the user stays
+      // on the page until navigate() is called below.
       dispatch(patientsApi.util.invalidateTags(["Patient"]));
 
       const prescriptionNumber =
@@ -902,16 +903,10 @@ const Consultation = () => {
     }
   };
 
-  // ✅ FIX #1: Only show the full-page loader on the INITIAL load when there is
-  // no cached patient data yet. Background refetches (e.g. after
-  // invalidateTags in handleEndConsultation) must NOT unmount the form.
-  if (patientId && isPatientLoading && !patientData) {
-    return (
-      <div className="p-4 bg-gray-50 min-h-screen font-sans flex items-center justify-center">
-        <p className="text-gray-500 text-sm">Loading patient details...</p>
-      </div>
-    );
-  }
+  // ✅ FIX #1 (v3): The full-page loading block has been REMOVED.
+  // The form renders immediately using appointmentData fallbacks
+  // (name, age, gender, contact) while the patient API loads in the
+  // background. No full-page loading condition is used.
 
   return (
     <div className="p-4 bg-gray-50 min-h-screen font-sans">
@@ -1319,23 +1314,19 @@ const Consultation = () => {
                   isSubmitting ||
                   isCreateLoading ||
                   isCompleteLoading ||
-                  isVitalLoading ||
-                  isTemplatesLoading ||
-                  isPatientLoading
+                  isVitalLoading
                 }
                 loading={
                   isSubmitting ||
                   isCreateLoading ||
                   isCompleteLoading ||
-                  isVitalLoading ||
-                  isPatientLoading
+                  isVitalLoading
                 }
               >
                 {isSubmitting ||
                 isCreateLoading ||
                 isCompleteLoading ||
-                isVitalLoading ||
-                isPatientLoading
+                isVitalLoading
                   ? "Processing..."
                   : "End Consultation"}
               </Button>
