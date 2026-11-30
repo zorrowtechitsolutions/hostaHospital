@@ -30,7 +30,6 @@ const ADD_STATUS_OPTIONS = [
   { value: "pending",   label: "Pending" },
   { value: "received",  label: "Received" },
   { value: "progress",  label: "In Progress" },
-  { value: "cancelled", label: "Cancelled" },
 ];
 
 // ✅ Options for the EDIT modal status dropdown — has one extra "completed" option
@@ -39,7 +38,6 @@ const EDIT_STATUS_OPTIONS = [
   { value: "received",  label: "Received" },
   { value: "progress",  label: "In Progress" },
   { value: "completed", label: "Completed" },
-  { value: "cancelled", label: "Cancelled" },
 ];
 
 // Styling override so CustomSelect matches the modal's border-gray-300 / ring-[#1C62A0] inputs
