@@ -27,8 +27,18 @@ const NotificationPanel = ({ isOpen, onClose }) => {
     }
   );
 
-  const notifications = notificationsData?.data || [];
-  const unreadCount = notifications.filter(n => !n.isRead).length;
+  // Normalize notification response
+  const notificationsDataList = notificationsData?.data;
+
+  const notifications = Array.isArray(notificationsDataList)
+    ? notificationsDataList
+    : Array.isArray(notificationsDataList?.rows)
+      ? notificationsDataList.rows
+      : [];
+
+  const unreadCount = notifications.filter(
+    (notification) => !notification.isRead
+  ).length;
 
   const getNotificationIcon = (type) => {
     switch (type) {

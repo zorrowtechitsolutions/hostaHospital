@@ -18,9 +18,6 @@ const TopBar = ({ sidebarOpen, setSidebarOpen }) => {
   const notificationRef = useRef(null);
 
   // Fetch notifications with a higher limit to get accurate unread count
-  // You can either:
-  // Option 1: Fetch all notifications (if total is manageable)
-  // Option 2: Fetch with a large limit and count unread
   const { data: notificationsData, refetch } = useGetNotificationsByRoleQuery(
     { 
       role: 'superadmin', 
@@ -31,13 +28,22 @@ const TopBar = ({ sidebarOpen, setSidebarOpen }) => {
     { pollingInterval: 30000 }
   );
 
-  const notifications = notificationsData?.data || [];
-  const totalUnreadCount = notificationsData?.unreadCount || 0; // If your API returns total unread count
-  
-  // Calculate unread count from fetched notifications
-  const unreadCount = notifications.filter(n => !n.isRead).length;
-  
-  // Use totalUnreadCount from API if available, otherwise use calculated count
+  // Normalize API response: supports both array and { rows: [] }
+  const notificationsDataList = notificationsData?.data;
+
+  const notifications = Array.isArray(notificationsDataList)
+    ? notificationsDataList
+    : Array.isArray(notificationsDataList?.rows)
+      ? notificationsDataList.rows
+      : [];
+
+  const totalUnreadCount = notificationsData?.unreadCount ?? 0;
+
+  // Calculate unread notifications safely
+  const unreadCount = notifications.filter(
+    (notification) => !notification.isRead
+  ).length;
+
   const displayUnreadCount = totalUnreadCount || unreadCount;
 
   const toggleFullscreen = () => {
