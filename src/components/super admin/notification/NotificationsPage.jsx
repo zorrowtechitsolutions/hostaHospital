@@ -18,12 +18,16 @@ import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
+  Trash2,
+  Loader,
 } from 'lucide-react';
 import { formatDistanceToNow, format } from 'date-fns';
 import {
   useGetNotificationsByRoleQuery,
   useMarkNotificationAsReadMutation,
   useMarkAllNotificationsAsReadMutation,
+  useDeleteNotificationMutation,
+  useDeleteAllNotificationsMutation,
 } from '../../../../app/service/notification';
 import { showSuccessToast, showErrorToast } from '../../ui/Toast';
 
@@ -41,7 +45,7 @@ const Pagination = ({ currentPage, totalPages, onPageChange, totalItems, itemsPe
         <span className="font-medium text-gray-700">{endItem}</span> of{' '}
         <span className="font-medium text-gray-700">{totalItems}</span> notifications
       </div>
-      
+
       <div className="flex items-center gap-2">
         <button
           onClick={() => onPageChange(currentPage - 1)}
@@ -77,13 +81,55 @@ const Pagination = ({ currentPage, totalPages, onPageChange, totalItems, itemsPe
   );
 };
 
+// ================= CONFIRM MODAL =================
+const ConfirmModal = ({ isOpen, title, message, confirmLabel, onConfirm, onCancel, isLoading, variant = 'danger' }) => {
+  if (!isOpen) return null;
+
+  const confirmClasses =
+    variant === 'danger'
+      ? 'bg-red-600 hover:bg-red-700'
+      : 'bg-blue-600 hover:bg-blue-700';
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <div className="bg-white rounded-xl shadow-2xl w-full max-w-sm p-6">
+        <h3 className="text-lg font-semibold text-gray-800 mb-2">{title}</h3>
+        <p className="text-sm text-gray-600 mb-6">{message}</p>
+        <div className="flex justify-end gap-3">
+          <button
+            onClick={onCancel}
+            disabled={isLoading}
+            className="px-4 py-2 text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={onConfirm}
+            disabled={isLoading}
+            className={`px-4 py-2 text-sm font-medium text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 ${confirmClasses}`}
+          >
+            {isLoading && <Loader size={14} className="animate-spin" />}
+            {confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 // ================= MAIN COMPONENT =================
 const NotificationsPage = () => {
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [markingAll, setMarkingAll] = useState(false);
-  
+
+  // Delete state
+  const [deleteTarget, setDeleteTarget] = useState(null); // { id } or null
+  const [deletingId, setDeletingId] = useState(null);      // id currently being deleted
+  const [showDeleteAll, setShowDeleteAll] = useState(false);
+  const [deletingAll, setDeletingAll] = useState(false);
+
   const itemsPerPage = 10;
 
   // Get role ID from localStorage
@@ -101,21 +147,38 @@ const NotificationsPage = () => {
     return params;
   };
 
-  const { 
-    data: notificationsData, 
-    isLoading, 
-    error, 
+  const {
+    data: notificationsData,
+    isLoading,
+    error,
     refetch,
-    isFetching 
+    isFetching,
   } = useGetNotificationsByRoleQuery(buildQueryParams());
 
   const [markAsRead] = useMarkNotificationAsReadMutation();
   const [markAllAsRead] = useMarkAllNotificationsAsReadMutation();
+  const [deleteNotification] = useDeleteNotificationMutation();
+  const [deleteAllNotifications] = useDeleteAllNotificationsMutation();
 
-  // Get all notifications from the response
-  let allNotifications = notificationsData?.data || [];
-  const totalItems = notificationsData?.total || 0;
-  const totalPages = notificationsData?.totalPages || 1;
+  // Normalize API response
+  const responseData = notificationsData?.data;
+
+  const allNotifications = Array.isArray(responseData)
+    ? responseData
+    : Array.isArray(responseData?.rows)
+      ? responseData.rows
+      : [];
+
+  const totalItems =
+    notificationsData?.total ??
+    responseData?.count ??
+    notificationsData?.pagination?.total ??
+    allNotifications.length;
+
+  const totalPages =
+    notificationsData?.totalPages ??
+    notificationsData?.pagination?.pages ??
+    1;
 
   // Apply client-side filtering for search
   const filteredNotifications = allNotifications.filter(notification => {
@@ -187,12 +250,13 @@ const NotificationsPage = () => {
     return format(new Date(date), 'MMM d, yyyy h:mm a');
   };
 
+  // ---------- Mark as read ----------
   const handleMarkAsRead = async (notificationId) => {
     try {
-      await markAsRead({ 
-        notificationId, 
-        role: 'superadmin', 
-        userId: ROLE_ID
+      await markAsRead({
+        notificationId,
+        role: 'superadmin',
+        userId: ROLE_ID,
       }).unwrap();
       refetch();
       showSuccessToast('Notification marked as read');
@@ -204,7 +268,7 @@ const NotificationsPage = () => {
   const handleMarkAllAsRead = async () => {
     const unreadNotifications = allNotifications.filter(n => !n.isRead);
     const unreadIds = unreadNotifications.map(n => n.id);
-    
+
     if (unreadIds.length === 0) {
       showErrorToast('No unread notifications');
       return;
@@ -212,17 +276,57 @@ const NotificationsPage = () => {
 
     setMarkingAll(true);
     try {
-      await markAllAsRead({ 
-        role: 'superadmin', 
+      await markAllAsRead({
+        role: 'superadmin',
         userId: ROLE_ID,
-        notificationIds: unreadIds 
+        notificationIds: unreadIds,
       }).unwrap();
-      showSuccessToast(` Marked ${unreadIds.length} notifications as read`);
+      showSuccessToast(`Marked ${unreadIds.length} notifications as read`);
       refetch();
     } catch (error) {
       showErrorToast('Failed to mark all as read');
     } finally {
       setMarkingAll(false);
+    }
+  };
+
+  // ---------- Delete one ----------
+  const handleDeleteOne = async () => {
+    if (!deleteTarget) return;
+    const id = deleteTarget.id;
+
+    setDeletingId(id);
+    try {
+      await deleteNotification({
+        id,
+        role: 'superadmin',
+        userId: ROLE_ID,
+      }).unwrap();
+      showSuccessToast('Notification deleted');
+      setDeleteTarget(null);
+      refetch();
+    } catch (error) {
+      showErrorToast('Failed to delete notification');
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  // ---------- Delete all ----------
+  const handleDeleteAll = async () => {
+    setDeletingAll(true);
+    try {
+      await deleteAllNotifications({
+        role: 'superadmin',
+        userId: ROLE_ID,
+      }).unwrap();
+      showSuccessToast('All notifications deleted');
+      setShowDeleteAll(false);
+      refetch();
+    } catch (error) {
+      showErrorToast('Failed to delete all notifications');
+    } finally {
+      setDeletingAll(false);
     }
   };
 
@@ -277,6 +381,19 @@ const NotificationsPage = () => {
                 <span>Mark All as Read</span>
               </button>
             )}
+
+            {/* Delete All button */}
+            {totalItems > 0 && (
+              <button
+                onClick={() => setShowDeleteAll(true)}
+                disabled={deletingAll}
+                className="flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg shadow-lg hover:shadow-xl transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <Trash2 size={18} />
+                <span>Delete All</span>
+              </button>
+            )}
+
             <button
               onClick={handleRefresh}
               disabled={isFetching}
@@ -419,6 +536,21 @@ const NotificationsPage = () => {
                         Read
                       </span>
                     )}
+
+                    {/* Delete single button */}
+                    <button
+                      onClick={() => setDeleteTarget({ id: notification.id })}
+                      disabled={deletingId === notification.id}
+                      className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
+                      title="Delete notification"
+                      aria-label="Delete notification"
+                    >
+                      {deletingId === notification.id ? (
+                        <Loader size={14} className="animate-spin" />
+                      ) : (
+                        <Trash2 size={14} />
+                      )}
+                    </button>
                   </div>
                 </div>
               </div>
@@ -436,6 +568,30 @@ const NotificationsPage = () => {
           />
         </>
       )}
+
+      {/* Delete single confirm */}
+      <ConfirmModal
+        isOpen={!!deleteTarget}
+        title="Delete Notification"
+        message="Are you sure you want to delete this notification? This action cannot be undone."
+        confirmLabel="Delete"
+        onConfirm={handleDeleteOne}
+        onCancel={() => setDeleteTarget(null)}
+        isLoading={!!deletingId}
+        variant="danger"
+      />
+
+      {/* Delete all confirm */}
+      <ConfirmModal
+        isOpen={showDeleteAll}
+        title="Delete All Notifications"
+        message={`Are you sure you want to delete all ${totalItems} notifications? This action cannot be undone.`}
+        confirmLabel="Delete All"
+        onConfirm={handleDeleteAll}
+        onCancel={() => setShowDeleteAll(false)}
+        isLoading={deletingAll}
+        variant="danger"
+      />
     </div>
   );
 };
