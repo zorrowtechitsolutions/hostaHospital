@@ -1,4 +1,4 @@
-// Consultation.js - COMPLETE FIXED VERSION (v3)
+// Consultation.js - COMPLETE FIXED VERSION (v4)
 
 import React, { useState, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -289,7 +289,9 @@ const Consultation = () => {
 
   const [createPrescription, { isLoading: isCreateLoading }] =
     useCreatePrescriptionMutation();
-  const [, { isLoading: isVitalLoading }] = useCreateVitalMutation();
+  // ✅ FIX #1: Destructure createVital so we can call it
+  const [createVital, { isLoading: isVitalLoading }] =
+    useCreateVitalMutation();
   const [updateBooking, { isLoading: isCompleteLoading }] =
     useUpdateBookingMutation();
   const { data: existingTemplates, isLoading: isTemplatesLoading } =
@@ -325,7 +327,6 @@ const Consultation = () => {
     refetchOnMountOrArgChange: true,
   });
 
-
   const patient = React.useMemo(() => {
     if (!patientData?.data) return null;
     if (Array.isArray(patientData.data)) {
@@ -333,6 +334,8 @@ const Consultation = () => {
     }
     return patientData.data;
   }, [patientData]);
+
+
 
   // ✅ FIX #2: Removed the explicit refetchPatient() call.
   // RTK Query automatically refetches when the query argument changes,
@@ -695,10 +698,12 @@ const Consultation = () => {
     setIsSubmitting(true);
 
     try {
+      // ✅ FIX #2: Patient number resolution - ensure 12 is passed, not the DB primary key
       const patientNumber =
-        patient?.patientNumber ||
-        appointmentData.patientNumber ||
-        appointmentData.patient?.patientNumber ||
+        patient?.patientNumber ??
+        appointmentData.patientNumber ??
+        appointmentData.patient?.patientNumber ??
+        appointmentData.patientId ??
         null;
 
       const extractedUserId = extractNumericId(
@@ -781,6 +786,7 @@ const Consultation = () => {
         ? Number(extractedAge)
         : null;
 
+      // ✅ FIX #3: Removed vitals from the prescription payload
       const prescriptionData = {
         bookingId: bookingNumber,
         hospitalId: extractedHospitalId,
@@ -809,6 +815,43 @@ const Consultation = () => {
         templateType: templateType,
         canvasBg: templateBg,
         design: templateDesign,
+      };
+
+      // 1. Create prescription
+      const prescriptionResponse = await createPrescription(
+        prescriptionData
+      ).unwrap();
+
+      // ✅ FIX #4: Add the separate vital API call immediately after prescription
+      // Get actual database IDs from the prescription response
+      const prescriptionRecord = prescriptionResponse?.data;
+
+      const actualPatientId =
+        prescriptionRecord?.databasePatientId ??
+        prescriptionRecord?.patientId;
+
+      const actualPrescriptionId =
+        prescriptionRecord?.id ??
+        prescriptionRecord?.prescriptionId ??
+        prescriptionRecord?._id;
+
+      if (!actualPatientId) {
+        throw new Error(
+          "Patient database ID was not returned from prescription API"
+        );
+      }
+
+      if (!actualPrescriptionId) {
+        throw new Error(
+          "Prescription ID was not returned from prescription API"
+        );
+      }
+
+      
+      // Prepare vitals payload
+      const vitalPayload = {
+        patientId: actualPatientId,
+        prescriptionId: actualPrescriptionId,
 
         temperature: parseVital(vitals.temperature),
         pulse: parseVital(vitals.pulse),
@@ -821,14 +864,19 @@ const Consultation = () => {
         bsa: parseVital(vitals.bsa),
       };
 
-      const prescriptionResponse = await createPrescription(
-        prescriptionData
-      ).unwrap();
+      // Only save if at least one vital value was entered
+      const hasVitalValues = Object.entries(vitalPayload).some(
+        ([key, value]) =>
+          !["patientId", "prescriptionId"].includes(key) &&
+          value !== undefined
+      );
+
+      if (hasVitalValues) {
+        const vitalResponse = await createVital(vitalPayload).unwrap();
+      }
+
 
       // ✅ Refresh patient list after prescription creation.
-      // NOTE: This triggers a background refetch of the patient query. The
-      // form is no longer gated on patient-loading state, so the user stays
-      // on the page until navigate() is called below.
       dispatch(patientsApi.util.invalidateTags(["Patient"]));
 
       const prescriptionNumber =
@@ -856,7 +904,7 @@ const Consultation = () => {
         });
       }
 
-      // ✅ FIX: use database id (not bookingNumber) to complete the booking
+      // ✅ 3. Complete booking using database id (not bookingNumber)
       await updateBooking({
         id: bookingId,
         data: { status: "completed" },

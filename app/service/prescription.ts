@@ -1,28 +1,24 @@
-// prescription.js - Complete with ONLY patientNumber support (no DB id fallback)
 
 import { api } from "./api";
 import { getHospitalId } from "../../src/utils/auth";
-
-// ================= TYPES =================
 
 export interface PrescriptionPayload {
   bookingId: number | string;
   doctorId: number | string;
 
-  // ✅ ONLY patientNumber - DO NOT use database ID
+  // Hospital-specific patient number only
   patientNumber?: number | string | null;
   userId?: number | string | null;
 
-  // ✅ NEW: Server-generated identifiers (read-only on the client)
+  // Server-generated; read-only
   prescriptionNumber?: number;
   prescriptionId?: string;
 
-  // ✅ PATIENT DETAILS - Backend field names
   patientName?: string;
   age?: number | string;
   contact?: string;
   gender?: string;
-  
+
   hospitalName?: string;
   prescribedBy?: string;
   doctorName?: string;
@@ -36,7 +32,7 @@ export interface PrescriptionPayload {
 
   design?: any[];
   canvasBg?: string;
-  templateType?: string;  
+  templateType?: string;
 
   next_consultation?: string;
   empty_stomach?: boolean;
@@ -52,8 +48,7 @@ export interface PrescriptionPayload {
   bsa?: number;
 
   hospitalId?: number | string;
-  
-  // ✅ Additional fields that may come from API
+
   id?: number;
   createdAt?: string;
   updatedAt?: string;
@@ -68,7 +63,6 @@ export interface PrescriptionResponse {
   error?: string | null;
 }
 
-// ✅ Typed list response
 export interface PrescriptionListResponse {
   success: boolean;
   message?: string;
@@ -82,24 +76,21 @@ export interface PrescriptionListResponse {
   error?: string | null;
 }
 
-// ✅ Query params - ONLY patientNumber, NO patientId
 export interface GetPrescriptionsParams {
-  patientNumber?: number | string;  // ✅ This is the business patient number
+  patientNumber?: number | string;
+  userId?: number | string;
   doctorId?: number | string;
   bookingId?: number | string;
   page?: number;
   limit?: number;
-  status?: string;
   search_query?: string;
   hospitalId?: number | string;
 }
 
-// ================= API =================
-
 export const prescriptionApi = api.injectEndpoints({
   endpoints: (builder) => ({
 
-    // ✅ CREATE PRESCRIPTION - ONLY patientNumber
+    // CREATE
     createPrescription: builder.mutation<
       PrescriptionResponse,
       PrescriptionPayload
@@ -112,19 +103,17 @@ export const prescriptionApi = api.injectEndpoints({
           hospitalId,
           doctorId: data.doctorId,
 
-          // Doctor fields
           prescribedBy: data.doctorName || data.prescribedBy,
           doctorName: data.doctorName,
           doctorSpecialization: data.doctorSpecialization,
 
-          // ✅ PATIENT DETAILS
           patientName: data.patientName,
           age: data.age,
           contact: data.contact,
           gender: data.gender,
 
-          // ✅ CRITICAL: Send patientNumber. Do NOT send patientId to avoid confusion.
-          patientNumber: data.patientNumber, 
+          // Never send patientId
+          patientNumber: data.patientNumber,
           userId: data.userId,
 
           hospitalName: data.hospitalName,
@@ -141,16 +130,13 @@ export const prescriptionApi = api.injectEndpoints({
           next_consultation: data.next_consultation,
           empty_stomach: data.empty_stomach,
 
-          // ✅ Vitals: send undefined if empty. DO NOT send 0.
-          temperature: data?.temperature,
-          pulse: data?.pulse,
-          respiratoryRate: data?.respiratoryRate,
-          spo2: data?.spo2,
-          height: data?.height,
-          weight: data?.weight,
-          bmi: data?.bmi,
-          waist: data?.waist,
-          bsa: data?.bsa,
+          temperature: data.temperature,
+          pulse: data.pulse,
+          respiratoryRate: data.respiratoryRate,
+          spo2: data.spo2,
+          height: data.height,
+          weight: data.weight,
+          waist: data.waist,
         };
 
         return {
@@ -159,129 +145,154 @@ export const prescriptionApi = api.injectEndpoints({
           body: payload,
         };
       },
-      // ✅ MAIN RTK QUERY CACHE FIX:
-      // Invalidate Patient so the patient list refetches after a new prescription
       invalidatesTags: ["Prescription", "Patient"],
     }),
 
-    // ✅ GET ALL PRESCRIPTIONS - ONLY patientNumber (NO database ID)
+    // GET ALL PRESCRIPTIONS
     getPrescriptions: builder.query<
       PrescriptionListResponse,
       GetPrescriptionsParams
     >({
       query: (params = {}) => {
-        const hospitalId = getHospitalId();
-        
-        let url = `/prescription?hospitalId=${hospitalId}`;
-        
-        if (params.patientNumber !== undefined && params.patientNumber !== null) {
-          url += `&patientNumber=${encodeURIComponent(String(params.patientNumber))}`;
+        const hospitalId = params.hospitalId ?? getHospitalId();
+
+        const queryParams = new URLSearchParams();
+
+        if (hospitalId != null) {
+          queryParams.set("hospitalId", String(hospitalId));
         }
-        
-        if (params?.doctorId) {
-          url += `&doctorId=${params.doctorId}`;
+
+        // patientNumber remains available, but note the
+        // backend GET filtering limitation explained below.
+        if (params.patientNumber != null) {
+          queryParams.set(
+            "patientNumber",
+            String(params.patientNumber)
+          );
         }
-        if (params?.bookingId) {
-          url += `&bookingId=${params.bookingId}`;
+
+        // Backend GET controller explicitly supports userId.
+        if (params.userId != null) {
+          queryParams.set("userId", String(params.userId));
         }
-        if (params?.page) {
-          url += `&page=${params.page}`;
+
+        if (params.doctorId != null) {
+          queryParams.set("doctorId", String(params.doctorId));
         }
-        if (params?.limit) {
-          url += `&limit=${params.limit}`;
+
+        if (params.bookingId != null) {
+          queryParams.set("bookingId", String(params.bookingId));
         }
-        if (params?.status) {
-          url += `&status=${params.status}`;
+
+        if (params.page != null) {
+          queryParams.set("page", String(params.page));
         }
-        if (params?.search_query) {
-          url += `&search_query=${encodeURIComponent(params.search_query)}`;
+
+        if (params.limit != null) {
+          queryParams.set("limit", String(params.limit));
         }
-        
+
+        if (params.search_query) {
+          queryParams.set("search_query", params.search_query);
+        }
+
         return {
-          url,
+          url: `/prescription?${queryParams.toString()}`,
           method: "GET",
         };
       },
+
       providesTags: ["Prescription"],
-      
+
       transformResponse: (response: any): PrescriptionListResponse => {
-        if (response && response.success !== undefined && response.data !== undefined) {
-          if (!Array.isArray(response.data)) {
-            return {
-              ...response,
-              data: response.data ? [response.data] : [],
-            };
-          }
-          return response;
+        if (
+          response &&
+          response.success !== undefined &&
+          response.data !== undefined
+        ) {
+          return {
+            ...response,
+            data: Array.isArray(response.data)
+              ? response.data
+              : response.data
+                ? [response.data]
+                : [],
+          };
         }
-        
+
         if (Array.isArray(response)) {
           return {
             success: true,
-            message: 'Prescriptions fetched successfully',
+            message: "Prescriptions fetched successfully",
             data: response,
           };
         }
-        
-        if (response && response.rows && Array.isArray(response.rows)) {
+
+        if (response?.rows && Array.isArray(response.rows)) {
+          const totalItems = response.count || response.rows.length;
+
           return {
             success: true,
-            message: 'Prescriptions fetched successfully',
+            message: "Prescriptions fetched successfully",
             data: response.rows,
             pagination: {
-              totalItems: response.count || response.rows.length,
-              totalPages: Math.ceil((response.count || response.rows.length) / 10),
+              totalItems,
+              totalPages: Math.ceil(totalItems / 10),
               currentPage: 1,
               limit: 10,
             },
           };
         }
-        
+
         return {
           success: false,
-          message: 'Unexpected response format',
+          message: "Unexpected response format",
           data: [],
-          error: 'Invalid response structure',
+          error: "Invalid response structure",
         };
       },
     }),
 
-    // GET SINGLE PRESCRIPTION BY ID
+    // GET SINGLE PRESCRIPTION
     getPrescriptionById: builder.query<
       PrescriptionResponse,
       string | number
     >({
-      query: (id) => {
-        const hospitalId = getHospitalId();
-        
-        return {
-          url: `/prescription/${id}?hospitalId=${hospitalId}`,
-          method: "GET",
-        };
-      },
-      providesTags: (result, error, id) => [{ type: "Prescription", id }],
+      query: (id) => ({
+        url: `/prescription/${id}?hospitalId=${encodeURIComponent(
+          String(getHospitalId())
+        )}`,
+        method: "GET",
+      }),
+      providesTags: (result, error, id) => [
+        { type: "Prescription", id },
+      ],
     }),
 
-    // UPDATE/EDIT PRESCRIPTION
+    // UPDATE
     updatePrescription: builder.mutation<
       PrescriptionResponse,
       { id: string | number; data: Partial<PrescriptionPayload> }
     >({
       query: ({ id, data }) => {
-        const hospitalId = getHospitalId();
-
         const updateData: any = {
           ...data,
-          hospitalId: hospitalId,
+          hospitalId: getHospitalId(),
         };
-        
-        // ✅ ONLY use patientNumber if available, remove patientId if present
-        if (data.patientNumber) {
-          updateData.patientNumber = data.patientNumber;
-        }
+
+        // Never send database patient ID.
         delete updateData.patientId;
 
-        // ✅ Do not let the client accidentally overwrite server-generated IDs
+        // Only send a real patient number if supplied.
+        if (
+          data.patientNumber === undefined ||
+          data.patientNumber === null ||
+          data.patientNumber === ""
+        ) {
+          delete updateData.patientNumber;
+        }
+
+        // Server-generated identifiers cannot be overwritten.
         delete updateData.prescriptionNumber;
         delete updateData.prescriptionId;
 
@@ -291,40 +302,41 @@ export const prescriptionApi = api.injectEndpoints({
           body: updateData,
         };
       },
-      invalidatesTags: (result, error, { id }) => [{ type: "Prescription", id }],
+      invalidatesTags: (result, error, { id }) => [
+        { type: "Prescription", id },
+        "Prescription",
+      ],
     }),
 
-    // DELETE PRESCRIPTION
+    // DELETE
     deletePrescription: builder.mutation<
       { success: boolean; message: string },
       string | number
     >({
-      query: (id) => {
-        const hospitalId = getHospitalId();
-
-        return {
-          url: `/prescription/${id}?hospitalId=${hospitalId}`,
-          method: "DELETE",
-        };
-      },
+      query: (id) => ({
+        url: `/prescription/${id}?hospitalId=${encodeURIComponent(
+          String(getHospitalId())
+        )}`,
+        method: "DELETE",
+      }),
       invalidatesTags: ["Prescription"],
     }),
 
-    // RECOVER PRESCRIPTION
+    // RECOVER
     recoverPrescription: builder.mutation<
       { success: boolean; message: string; data?: PrescriptionPayload },
       string | number
     >({
-      query: (id) => {
-        const hospitalId = getHospitalId();
-
-        return {
-          // ✅ FIXED: Added ?hospitalId= to match backend requirement
-          url: `/prescription/recover/${id}?hospitalId=${hospitalId}`,
-          method: "PUT",
-        };
-      },
-      invalidatesTags: (result, error, id) => [{ type: "Prescription", id }, "Prescription"],
+      query: (id) => ({
+        url: `/prescription/recover/${id}?hospitalId=${encodeURIComponent(
+          String(getHospitalId())
+        )}`,
+        method: "PUT",
+      }),
+      invalidatesTags: (result, error, id) => [
+        { type: "Prescription", id },
+        "Prescription",
+      ],
     }),
   }),
 });

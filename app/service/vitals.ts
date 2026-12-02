@@ -59,59 +59,79 @@ export interface VitalRecord {
 
 export const vitalsApi = api.injectEndpoints({
   endpoints: (builder) => ({
-    
-    getVitalsByPatientId: builder.query<
-      VitalsListResponse,
-      {
-        patientId: string | number;
-        prescriptionId: string | number;
-      }
-    >({
-      query: ({ patientId, prescriptionId }) => ({
-        url: `/vitals?patientId=${patientId}&prescriptionId=${prescriptionId}`,
-        method: "GET",
-      }),
-      providesTags: ["Vitals"],
-    }),
 
-    getVitals: builder.query<
-      VitalsListResponse,
-      {
-        patientId?: string | number;
-        prescriptionId?: string | number;
-        page?: number;
-        limit?: number;
-      }
-    >({
-      query: (params) => {
-        let url = "/vitals?";
-        const queryParams = new URLSearchParams();
+getVitalsByPatientId: builder.query<
+  VitalsListResponse,
+  {
+    patientId: string | number;
+    prescriptionId?: string | number;
+    date?: string;
+    page?: number;
+    limit?: number;
+  }
+>({
+  query: ({ patientId, prescriptionId, date, page, limit }) => {
+    const params = new URLSearchParams();
 
-        if (params?.patientId) {
-          queryParams.append("patientId", String(params.patientId));
-        }
+    params.append("patientId", String(patientId));
 
-        if (params?.prescriptionId) {
-          queryParams.append("prescriptionId", String(params.prescriptionId));
-        }
+    if (prescriptionId) {
+      params.append("prescriptionId", String(prescriptionId));
+    }
 
-        if (params?.page) {
-          queryParams.append("page", String(params.page));
-        }
+    if (date) {
+      params.append("date", date);
+    }
 
-        if (params?.limit) {
-          queryParams.append("limit", String(params.limit));
-        }
+    if (page) params.append("page", String(page));
+    if (limit) params.append("limit", String(limit));
 
-        url += queryParams.toString();
+    return {
+      url: `/vitals?${params.toString()}`,
+      method: "GET",
+    };
+  },
+  providesTags: ["Vitals"],
+}),
 
-        return {
-          url,
-          method: "GET",
-        };
-      },
-      providesTags: ["Vitals"],
-    }),
+getVitals: builder.query<
+  VitalsListResponse,
+  {
+    patientId: string | number;
+    prescriptionId?: string | number;
+    date?: string;
+    page?: number;
+    limit?: number;
+  }
+>({
+  query: (params) => {
+    const queryParams = new URLSearchParams();
+
+    queryParams.append("patientId", String(params.patientId));
+
+    if (params.prescriptionId) {
+      queryParams.append("prescriptionId", String(params.prescriptionId));
+    }
+
+    if (params.date) {
+      queryParams.append("date", params.date);
+    }
+
+    if (params.page) {
+      queryParams.append("page", String(params.page));
+    }
+
+    if (params.limit) {
+      queryParams.append("limit", String(params.limit));
+    }
+
+    return {
+      url: `/vitals?${queryParams.toString()}`,
+      method: "GET",
+    };
+  },
+  providesTags: ["Vitals"],
+}),
 
     getVitalById: builder.query<VitalResponse, string | number>({
       query: (id) => ({
@@ -123,32 +143,17 @@ export const vitalsApi = api.injectEndpoints({
       ],
     }),
 
+    // ✅ SIMPLIFIED: pass payload directly
     createVital: builder.mutation<VitalResponse, VitalPayload>({
       query: (data) => ({
         url: "/vitals",
         method: "POST",
-        body: {
-          patientId: data.patientId,
-          prescriptionId: data.prescriptionId,
-          temperature: data.temperature,
-          pulse: data.pulse,
-          heartRate: data.heartRate,
-          respiratoryRate: data.respiratoryRate,
-          spo2: data.spo2,
-          bloodPressure: data.bloodPressure,
-          bloodPressureSystolic: data.bloodPressureSystolic,
-          bloodPressureDiastolic: data.bloodPressureDiastolic,
-          height: data.height,
-          weight: data.weight,
-          bmi: data.bmi,
-          waist: data.waist,
-          bsa: data.bsa,
-          notes: data.notes,
-        },
+        body: data,
       }),
       invalidatesTags: ["Vitals"],
     }),
 
+    // ✅ UPDATED: invalidate both individual ID AND list
     updateVital: builder.mutation<
       VitalResponse,
       {
@@ -163,6 +168,7 @@ export const vitalsApi = api.injectEndpoints({
       }),
       invalidatesTags: (result, error, { id }) => [
         { type: "Vitals", id },
+        "Vitals",
       ],
     }),
 

@@ -840,11 +840,9 @@ const Patients = () => {
           : null
       };
 
-      console.log("BOOKING PAYLOAD:", payload);
 
       const response = await createBooking(payload).unwrap();
 
-      console.log("BOOKING RESPONSE:", response);
 
       showSuccessToast(
         "Appointment confirmed successfully!",

@@ -80,18 +80,21 @@ const MedicalHistoryTab = ({ patient, handleViewMedicalDetails, handleDeleteClic
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 5;
 
-  const patientNumber = patient?.patientNumber;
+  const patientUserId = patient?.userId;
 
-  const { data: prescriptionData, isLoading: isLoadingPrescriptions } = useGetPrescriptionsQuery(
-    {
-      patientNumber: patientNumber,
-      page: 1,
-      limit: 100,
-    },
-    {
-      skip: !patientNumber,
-    }
-  );
+const {
+  data: prescriptionData,
+  isLoading: isLoadingPrescriptions,
+  isError,
+  error,
+} = useGetPrescriptionsQuery(
+  {
+    userId: patientUserId,
+  },
+  {
+    skip: !patientUserId,
+  }
+);
 
   const { data: doctorsData, isLoading: isLoadingDoctors } = useGetDoctorsQuery();
 
