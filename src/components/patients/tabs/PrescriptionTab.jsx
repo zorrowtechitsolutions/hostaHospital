@@ -75,7 +75,7 @@ const PrescriptionSkeleton = () => (
         </table>
       </div>
 
-      <div className="mt-auto px-6 py-3 border-t bg-gray-50">
+      <div className="mt-auto px-6 py-4 border-t bg-gray-50">
         <div className="flex justify-between items-center">
           <SkeletonText width="w-32" height="h-3" />
           <div className="flex gap-2">
@@ -333,8 +333,8 @@ const PrescriptionTab = ({
   // ============ END SKELETON LOADING STATE ============
 
   return (
-    <div className="bg-white rounded-lg border border-gray-200 overflow-hidden shadow-sm flex flex-col">
-      <div className="flex justify-between items-center px-6 py-4 border-b bg-gray-50 flex-shrink-0">
+    <div className="bg-white rounded-xl border border-gray-200 shadow-sm flex flex-col">
+      <div className="flex justify-between items-center px-6 py-4 border-b bg-gray-50">
         <div className="flex items-center gap-3">
           <h2 className="text-sm font-semibold text-gray-700">
             Total Prescriptions
@@ -356,7 +356,7 @@ const PrescriptionTab = ({
           </p>
         </div>
       ) : (
-        <div className="flex flex-col min-h-[420px]">
+        <div className="flex flex-col min-h-[500px]">
           <div className="overflow-x-auto flex-1">
             <table className="w-full text-sm text-left">
               <thead className="bg-gray-100 text-gray-600 text-xs uppercase">
@@ -532,8 +532,9 @@ const PrescriptionTab = ({
             </table>
           </div>
 
-          {totalItems > 0 && totalPages > 1 && (
-            <div className="mt-auto px-6 py-3 border-t bg-gray-50">
+          {/* ✅ Pagination bar — always visible when there are items (Appointments-style) */}
+          {totalItems > 0 && (
+            <div className="mt-auto px-6 py-4 bg-gray-50 border-t border-gray-200">
               <Pagination
                 currentPage={currentPage}
                 totalPages={totalPages}

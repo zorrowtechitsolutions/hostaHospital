@@ -475,7 +475,7 @@ const PrescriptionReportModal = ({
           <div key={index} style={blockStyle}>
             <div>
               <strong>Prescription ID:</strong>{" "}
-              {existingPrescription?.id || "N/A"}
+              {existingPrescription?.prescriptionId || "N/A"}
             </div>
 
             <div style={{ marginTop: "7px" }}>
