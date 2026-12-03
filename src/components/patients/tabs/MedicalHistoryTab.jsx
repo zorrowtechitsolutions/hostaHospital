@@ -82,19 +82,19 @@ const MedicalHistoryTab = ({ patient, handleViewMedicalDetails, handleDeleteClic
 
   const patientUserId = patient?.userId;
 
-const {
-  data: prescriptionData,
-  isLoading: isLoadingPrescriptions,
-  isError,
-  error,
-} = useGetPrescriptionsQuery(
-  {
-    userId: patientUserId,
-  },
-  {
-    skip: !patientUserId,
-  }
-);
+  const {
+    data: prescriptionData,
+    isLoading: isLoadingPrescriptions,
+    isError,
+    error,
+  } = useGetPrescriptionsQuery(
+    {
+      userId: patientUserId,
+    },
+    {
+      skip: !patientUserId,
+    }
+  );
 
   const { data: doctorsData, isLoading: isLoadingDoctors } = useGetDoctorsQuery();
 
@@ -260,8 +260,9 @@ const {
             </table>
           </div>
 
-          {totalItems > 0 && totalPages > 1 && (
-            <div className="mt-auto px-6 py-3 border-t bg-gray-50">
+          {/* ✅ Pagination matching VitalsTab UI style */}
+          {totalPages > 0 && (
+            <div className="mt-auto px-6 py-4 bg-gray-50 border-t border-gray-200">
               <Pagination
                 currentPage={currentPage}
                 totalPages={totalPages}

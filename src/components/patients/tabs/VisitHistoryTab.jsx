@@ -211,8 +211,9 @@ const VisitHistoryTab = ({
             </table>
           </div>
 
-          {totalPages > 1 && (
-            <div className="flex-shrink-0 px-6 py-3 border-t bg-gray-50">
+          {/* ✅ Pagination matching VitalsTab UI style */}
+          {totalPages > 0 && (
+            <div className="flex-shrink-0 px-6 py-4 bg-gray-50 border-t border-gray-200">
               <Pagination
                 currentPage={currentPage}
                 totalPages={totalPages}
