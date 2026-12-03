@@ -38,6 +38,7 @@ const VitalsSkeleton = () => (
         <SkeletonText width="w-32" height="h-5" />
         <SkeletonText width="w-8" height="h-5" className="rounded-full" />
       </div>
+      <SkeletonText width="w-36" height="h-9" className="rounded-lg" />
     </div>
     <div className="flex flex-col min-h-[420px]">
       <div className="overflow-x-auto flex-1">
@@ -56,7 +57,7 @@ const VitalsSkeleton = () => (
           </tbody>
         </table>
       </div>
-      <div className="mt-auto px-6 py-3 border-t bg-gray-50">
+      <div className="mt-auto px-6 py-4 bg-gray-50 border-t border-gray-200">
         <div className="flex justify-between items-center">
           <SkeletonText width="w-32" height="h-3" />
           <div className="flex gap-2">
@@ -662,7 +663,7 @@ const VitalsTab = ({
   return (
     <>
       <div className="bg-white rounded-xl border border-gray-200 shadow-sm flex flex-col">
-        {/* Header with date filter + Add Vitals */}
+        {/* Header with date filter + Add Vitals button (styled exactly like LabResultsTab) */}
         <div className="flex justify-between items-center px-6 py-4 border-b bg-gray-50">
           <h2 className="text-sm font-semibold text-gray-700">
             Total Vitals Records
@@ -699,9 +700,10 @@ const VitalsTab = ({
             )}
             <button
               onClick={() => setShowAddVitals(true)}
-              className="flex items-center gap-1 text-xs bg-[#1C62A0] text-white px-3 py-1.5 rounded hover:bg-[#17518a] font-medium"
+              className="px-4 py-2 bg-[#1C62A0] text-white rounded-lg cursor-pointer hover:bg-[#154f7a] transition-colors flex items-center gap-2 text-sm"
             >
-              <Plus size={14} /> Add Vitals
+              <Plus size={16} />
+              Add Vitals
             </button>
           </div>
         </div>
@@ -715,9 +717,10 @@ const VitalsTab = ({
             <p className="text-sm text-gray-400 mt-1">Vitals will appear here after consultation</p>
             <button
               onClick={() => setShowAddVitals(true)}
-              className="mt-4 text-xs bg-[#1C62A0] text-white px-3 py-1.5 rounded hover:bg-[#17518a] font-medium"
+              className="mt-4 px-4 py-2 bg-[#1C62A0] text-white rounded-lg cursor-pointer hover:bg-[#154f7a] transition-colors flex items-center gap-2 text-sm mx-auto"
             >
-              + Add First Vitals Record
+              <Plus size={16} />
+              Add First Vitals Record
             </button>
           </div>
         ) : (
@@ -793,7 +796,7 @@ const VitalsTab = ({
               </table>
             </div>
 
-            {/* ✅ Pagination matching Appointments UI style */}
+            {/* Pagination — matches VitalsTab/LabResultsTab style */}
             {totalPages > 0 && (
               <div className="mt-auto px-6 py-4 bg-gray-50 border-t border-gray-200">
                 <Pagination

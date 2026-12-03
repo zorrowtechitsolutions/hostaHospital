@@ -1789,7 +1789,7 @@ const LabResultsTab = ({ patient }) => {
           </div>
 
           {/* Pagination */}
-          {totalItems > 0 && totalPages > 1 && (
+          {totalItems > 0 && (
             <div className="mt-auto px-6 py-3 border-t bg-gray-50">
               <Pagination
                 currentPage={currentPage}
